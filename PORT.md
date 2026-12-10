@@ -45,11 +45,11 @@ Last updated 2026-12-10. See HANDOFF.md for the whole picture.
 | engine.ts: stepSpring, rubberBand | 30 | engine/spring.rs | exact |
 | CSS transitions and keyframes the kit uses (cubic-bezier, glass-in, glass-draw, glass-spin) | | engine/ease.rs, engine/icon.rs | exact timings; no CSS blur on text |
 | glass-layer.tsx (GlassLayer, GlassSwap, GlassReveal) | 1,312 | engine/layer.rs | ported (engine/layer.rs, `use_glass_layer`); not yet compared against the site |
-| glass-lens.tsx | 623 | components/tabs.rs | ported with Tabs; checked headless; gaps in docs/notes/tabs-dialog-accordion.md; no site diff yet |
+| glass-lens.tsx | 664 | components/tabs.rs | ported with Tabs; checked headless; gaps in docs/notes/tabs-dialog-accordion.md; no site diff yet |
 | glass-button.tsx | 108 | components/button.rs | ported on GlassLayer; not yet compared against the site |
 | glass-action-button.tsx (+ GlassLayer droplet, hover, press, nod, pulse) | 354 | components/action_button.rs | ported; checked frame by frame (rest, merge, pending, lean, success swell, ring, start over) |
-| glass-tabs.tsx | 95 | components/tabs.rs | ported; checked headless; no site diff yet |
-| glass-badge.tsx | 279 | components/badge.rs | interim stand-in: blocked on a way for a lens to bend a picture it paints itself (the web's refraction.paint) |
+| glass-tabs.tsx | 108 | components/tabs.rs | ported, with `orientation="vertical"` (3.2.6); no site diff yet |
+| glass-badge.tsx | 279 | components/badge.rs | ported: the picture the web paints (colour at `tint`, the flow) is laid under the glass as elements, cut to the pill |
 | glass-slide-to-confirm.tsx | 1,091 | components/slide_to_confirm.rs | ported, both demos; engine light hand-fed at `// runtime:` markers; pullPage not wired; not yet compared against the site |
 | glass-card.tsx | 119 | components/card.rs | ported (CARD_OPTICS); not yet compared against the site |
 | controls/RangeSlider.tsx + controls/glass/* | 1,555 | components/slider.rs | ported, own renderer and shader kept whole (src/controls/); checked headless; notes in docs/notes/controls-port.md |
@@ -61,11 +61,11 @@ Last updated 2026-12-10. See HANDOFF.md for the whole picture.
 | glass-button-group.tsx | 291 | components/button_group.rs | ported on GlassLayer; not yet compared against the site |
 | glass-popover.tsx | 148 | components/popover.rs | ported |
 | glass-menu.tsx | 234 | components/menu.rs | ported (with submenus) |
-| glass-search.tsx | 688 | components/search.rs | not started |
+| glass-search.tsx | 688 | components/search.rs | ported on GlassLayer's droplet row; gaps listed in its header |
 | glass-input.tsx | 451 | components/input.rs | ported on GlassLayer (droplet clear button, shake, error pill); not yet compared against the site |
 | glass-dialog.tsx | 279 | components/dialog.rs | ported; checked headless; gaps: focus trap, wrapping answers; no site diff yet |
 | glass-accordion.tsx | 869 | components/accordion.rs | ported; checked headless; gaps: quick tempo, several open, 40 vs 36 px step buttons; no site diff yet |
-| glass-toast.tsx | 776 | components/toast.rs | ported but not in the crate: wip/toast/ (2,100 lines + 3 demos), never built in this repo |
+| glass-toast.tsx | 776 | components/toast.rs | ported and in the crate; demos in examples/demos/toast_*.rs |
 | glass-date-reel.tsx | 846 | components/date_reel.rs | ported; checked headless (rest, way in, drag, glide, landing, stretch, keys); notes in docs/notes/date-reel-port.md |
 | glass-sweep.ts | 1,626 | sweep/mod.rs | ported, including the band fallback (sweep/band.rs); pullPage/warmSweep not yet |
 | glass-gather.ts | 601 | sweep/gather.rs | ported |

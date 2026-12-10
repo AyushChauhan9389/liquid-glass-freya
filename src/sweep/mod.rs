@@ -320,6 +320,14 @@ thread_local! {
     static SINK: Cell<Option<SweepSink>> = const { Cell::new(None) };
 }
 
+/// Every shader of the sweep, for the engine's warm-up: drawn once at the start, so the first
+/// sweep, lean or toast does not wait for the GPU to compile them.
+pub(crate) fn warm_gpu(draw: &mut dyn FnMut(&RuntimeEffect)) {
+    gather::warm_gpu(draw);
+    wave_renderer::warm_gpu(draw);
+    band::warm_gpu(draw);
+}
+
 /// The window's size in logical px, once a `SweepLayer` has been laid out.
 pub(crate) fn window_size() -> Option<(f64, f64)> {
     WINDOW.with(|w| w.get())

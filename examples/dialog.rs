@@ -69,7 +69,7 @@ fn stage(height: f32, demo: impl IntoElement) -> Rect {
         .corner_radius(16.)
         .background(TILE)
         .child(grid(height))
-        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).center().child(demo))
+        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).center().layer(8).child(demo))
 }
 
 // shortcut: hugeicons' own paths are not in this repo; these are drawn to the same 24 px grid.

@@ -1322,7 +1322,9 @@ impl Component for GlassSlideToConfirm {
 
         let text = if failed() { self.error_label.clone().unwrap_or_else(|| self.label.clone()) } else { self.label.clone() };
         // Only the instruction shimmers: not an error, nor the label of a disabled slide.
-        let shimmers = self.shimmer && !failed() && !self.disabled;
+        // (Nor a slide that is off screen: its shimmer would ask for a frame on every frame.)
+        let mut on_screen = use_state(|| false);
+        let shimmers = self.shimmer && !failed() && !self.disabled && on_screen();
 
         // `run`: the action, on the component's own scope (it outlives the frame loop's task).
         let run: Rc<dyn Fn()> = {
@@ -1429,7 +1431,8 @@ impl Component for GlassSlideToConfirm {
                     loop {
                         timer(Duration::from_millis(HINT_EVERY)).await;
                         let mut slide = sim.state;
-                        let go = {
+                        // (Not off screen: nobody sees the nudge, and its frames are the whole page's.)
+                        let go = *on_screen.peek() && {
                             let s = slide.peek();
                             !s.nudged && s.live.borrow().hint && s.usable() && s.input == Input::None && s.d > 0.
                         };
@@ -1541,6 +1544,8 @@ impl Component for GlassSlideToConfirm {
         let root = rect()
             .width(Size::px(w.max(0.)))
             .height(Size::px(s.h))
+            .on_visible(move |_| on_screen.set_if_modified(true))
+            .on_hidden(move |_| on_screen.set_if_modified(false))
             .maybe(self.width.is_none(), |r| r.width(Size::fill()))
             .a11y_id(a11y_id)
             .a11y_focusable(!self.disabled)

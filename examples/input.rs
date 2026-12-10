@@ -1,6 +1,8 @@
 //! `cargo run --example input`: the Input page's hero demo (examples/demos/input.rs) on the docs stage.
 use freya::prelude::*;
 
+#[path = "demos/grid.rs"]
+mod grid;
 #[path = "demos/input.rs"]
 mod demo;
 

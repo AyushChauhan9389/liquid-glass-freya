@@ -2040,8 +2040,8 @@ mod tests {
         assert!((time - 0.6474).abs() < 1e-3, "{time}");
         assert_eq!(p[0], 0.);
         assert_eq!(p[24], 1.);
-        // At t = time / 24: 1 − e^(−0.2589)(cos(0.3452) + 0.75 sin(0.3452)) = 0.0727.
-        assert!((p[1] - 0.073).abs() < 1e-3, "{}", p[1]);
+        // At t = time / 24: 1 − e^(−0.2589)(cos(0.3452) + 0.75 sin(0.3452)) = 1 − 0.7719 × 1.1949 = 0.0776.
+        assert!((p[1] - 0.078).abs() < 1e-3, "{}", p[1]);
         assert!(p.iter().cloned().fold(0., f32::max) > 1.05);
     }
 

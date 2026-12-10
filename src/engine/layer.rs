@@ -1309,7 +1309,8 @@ impl Component for GlassReveal {
             (r.open.value(), r.word, r.icon)
         };
         // The word, measured on its own (a sizer far wider than any word, so it is not wrapped).
-        let sizer = rect().position(Position::new_absolute()).width(Size::px(4000.)).opacity(0.).child(
+        // (Far above the page: in place it would lie over whatever is beside the word and take its pointer.)
+        let sizer = rect().position(Position::new_absolute().top(-20000.)).width(Size::px(4000.)).opacity(0.).interactive(Interactive::No).child(
             rect().horizontal().padding((0., 0., 0., if self.keep { self.gap } else { 0. })).child(label().text(self.word.clone()).max_lines(1)).on_sized(
                 move |e: Event<SizedEventData>| {
                     let w = e.area.width();
@@ -1332,7 +1333,7 @@ impl Component for GlassReveal {
                 .into_element();
         }
         // The word takes the icon's place: the two one over the other, fading through each other.
-        let icon_sizer = rect().position(Position::new_absolute()).opacity(0.).child(self.icon.clone()).on_sized(move |e: Event<SizedEventData>| {
+        let icon_sizer = rect().position(Position::new_absolute()).opacity(0.).interactive(Interactive::No).child(self.icon.clone()).on_sized(move |e: Event<SizedEventData>| {
             let w = e.area.width();
             if state.peek().icon != w {
                 state.write().icon = w;

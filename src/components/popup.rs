@@ -1627,7 +1627,8 @@ impl Component for GlassPopup {
             .opacity(label_opacity)
             .scale(label_scale)
             .maybe_child(self.leading.clone().map(|e| rect().opacity(icon_opacity).child(e)))
-            .child(text)
+            // (No text, no gap for it: a single icon sits in the middle.)
+            .maybe_child((!self.text.is_empty()).then_some(text))
             .maybe_child(self.trailing.clone().map(|e| rect().opacity(icon_opacity).child(e)));
 
         let (p_down, p_enter, p_leave, p_up) = (sim.clone(), sim.clone(), sim.clone(), sim.clone());
@@ -1834,7 +1835,7 @@ impl Component for GlassPopup {
                     .cross_align(Alignment::center())
                     .opacity(0.)
                     .maybe_child(self.leading.clone())
-                    .child(label().text(self.text.clone()))
+                    .maybe_child((!self.text.is_empty()).then(|| label().text(self.text.clone())))
                     .maybe_child(self.trailing.clone()),
             )
             .child(control)

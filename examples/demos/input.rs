@@ -10,35 +10,10 @@ use liquid_glass::*;
 const COLS: usize = 13;
 const ROWS: usize = 7;
 
-/// 1 around the middle of the grid, falling to 0 at its edge.
-fn fade(col: usize, row: usize) -> f32 {
-    let (c, r) = (col as f32, row as f32);
-    let distance = ((c - (COLS as f32 - 1.) / 2.) / (COLS as f32 / 2.)).hypot((r - (ROWS as f32 - 1.) / 2.) / (ROWS as f32 / 2.));
-    ((1. - distance) / 0.45).clamp(0., 1.)
-}
-
-/// The Press demo's grid, centred on the field: every 40 px cell draws its own top and left line.
+/// The Press demo's grid, centred on the field.
 fn grid(field_w: f32, field_h: f32) -> Rect {
     let (w, h) = (COLS as f32 * 40., ROWS as f32 * 40.);
-    let line = Color::from_af32rgb(0.1, 255, 255, 255);
-    rect()
-        .position(Position::new_absolute().left((field_w - w) / 2.).top((field_h - h) / 2.))
-        .width(Size::px(w))
-        .height(Size::px(h))
-        .children((0..ROWS).map(|row| {
-            rect()
-                .horizontal()
-                .children((0..COLS).map(|col| {
-                    rect()
-                        .width(Size::px(40.))
-                        .height(Size::px(40.))
-                        .opacity(fade(col, row))
-                        .child(rect().position(Position::new_absolute().left(0.).top(0.)).width(Size::px(40.)).height(Size::px(1.)).background(line))
-                        .child(rect().position(Position::new_absolute().left(0.).top(0.)).width(Size::px(1.)).height(Size::px(40.)).background(line))
-                        .into_element()
-                }))
-                .into_element()
-        }))
+    rect().position(Position::new_absolute().left((field_w - w) / 2.).top((field_h - h) / 2.)).child(super::grid::grid(COLS, ROWS))
 }
 
 /// Hugeicons Mail01Icon.

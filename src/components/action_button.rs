@@ -576,9 +576,10 @@ impl Component for GlassActionButton {
                             // measures the text's own width (a sizer inside the box it sizes would
                             // wrap to it and shrink it, frame after frame).
                             rect()
-                                .position(Position::new_absolute())
+                                .position(Position::new_absolute().top(-20000.))
                                 .width(Size::px(4000.))
                                 .opacity(0.)
+                                .interactive(Interactive::No)
                                 .child(freya::prelude::label().text(label.clone()).max_lines(1).on_sized({
                                     let sim = sim.clone();
                                     move |e: Event<SizedEventData>| {

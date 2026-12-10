@@ -98,6 +98,8 @@ pub(crate) struct Travel {
     pub selected: Option<usize>,
     pub target: Option<LBox>,
     pub active: bool,
+    /// Stacked options: the lens is dragged up and down (`orientation="vertical"`).
+    pub vertical: bool,
     pub pressed: bool,
     /// The selection last changed by a key: the lens is there at once then.
     pub by_key: bool,
@@ -146,6 +148,7 @@ impl Default for Travel {
             selected: None,
             target: None,
             active: false,
+            vertical: false,
             pressed: false,
             by_key: false,
             drag_x: None,
@@ -185,11 +188,33 @@ impl Travel {
         self.mr = Sp { x: b.r.unwrap_or(b.w.min(b.h) / 2.), v: 0. };
     }
 
+    /// `isColumn`: the options overlap across and sit at different heights.
+    fn is_column(&self) -> bool {
+        let b = &self.boxes;
+        let fold = |f: &dyn Fn(&LBox) -> f32, max: bool| b.iter().map(f).fold(if max { f32::NEG_INFINITY } else { f32::INFINITY }, if max { f32::max } else { f32::min });
+        b.len() >= 2 && fold(&|o| o.x + o.w / 2., false) > fold(&|o| o.x - o.w / 2., true) && fold(&|o| o.y, true) - fold(&|o| o.y, false) > 0.5
+    }
+
+    /// `clampGoal`: the lens follows the pointer along its axis, between the first and last option.
+    fn clamp_goal(&self, x: f32, y: f32, near: LBox, r: Option<f32>) -> LBox {
+        if self.vertical {
+            let (lo, hi) = self.boxes.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), o| (a.min(o.y), b.max(o.y)));
+            return LBox { x: near.x, y: y.clamp(lo, hi), w: near.w, h: near.h, r };
+        }
+        let (lo, hi) = self.span();
+        LBox { x: x.clamp(lo, hi), y: near.y, w: near.w, h: near.h, r }
+    }
+
     fn nearest(&self, x: f32, y: f32) -> Option<(usize, LBox)> {
+        let col = self.vertical && self.is_column();
         let mut best = None;
         let mut d = f32::INFINITY;
         for (i, o) in self.boxes.iter().enumerate() {
-            let dd = (o.x - x).abs() + (o.y - y).abs() * 4.;
+            let dd = if self.vertical {
+                (o.y - y).abs() + if col { 0. } else { ((o.x - x).abs() - o.w / 2.).max(0.) * 4. }
+            } else {
+                (o.x - x).abs() + (o.y - y).abs() * 4.
+            };
             if dd < d {
                 d = dd;
                 best = Some((i, *o));
@@ -259,15 +284,15 @@ impl Travel {
         self.hold = None;
         let Some(t) = self.target.filter(|_| self.pressed && !self.active) else { return };
         let x = self.drag_x.unwrap_or(self.down.0);
-        let Some((_, near)) = self.nearest(x, self.down.1) else { return };
-        let (lo, hi) = self.span();
-        self.place(LBox { x: x.clamp(lo, hi), y: near.y, w: near.w, h: near.h, r: t.r });
+        let y = self.drag_y.unwrap_or(self.down.1);
+        let Some((_, near)) = self.nearest(x, y) else { return };
+        self.place(self.clamp_goal(x, y, near, t.r));
         self.bud = Sp::default();
         self.press = Sp { x: 1., v: 0. };
         self.apart = true;
         self.active = true;
         self.drag_x = Some(x);
-        self.drag_y = Some(self.down.1);
+        self.drag_y = Some(y);
         // 140 ms: the highlight is gone, and on the way out back, before the glass has grown or gone.
         self.fade_dir = 1.;
     }
@@ -310,12 +335,17 @@ impl Travel {
         self.light.y = y - self.my.x;
     }
 
-    pub fn moved_to(&mut self, x: f32) {
-        if !self.pressed || (!self.moved && (x - self.down.0).abs() < 4.) {
+    pub fn moved_to(&mut self, x: f32, y: f32) {
+        let along = if self.vertical { y - self.down.1 } else { x - self.down.0 };
+        if !self.pressed || (!self.moved && along.abs() < 4.) {
             return;
         }
         self.moved = true;
-        self.drag_x = Some(x);
+        if self.vertical {
+            self.drag_y = Some(y);
+        } else {
+            self.drag_x = Some(x);
+        }
         // Dragged before it was held long enough: the glass appears now.
         if self.hold.is_some() {
             self.hold = None;
@@ -331,8 +361,8 @@ impl Travel {
         self.hold = None;
         self.pressed = false;
         let mut pick = None;
-        if let (true, Some(x), false) = (self.moved, self.drag_x, cancel) {
-            match self.nearest(x, self.drag_y.unwrap_or(self.my.x)) {
+        if self.moved && (self.drag_x.is_some() || self.drag_y.is_some()) && !cancel {
+            match self.nearest(self.drag_x.unwrap_or(self.mx.x), self.drag_y.unwrap_or(self.my.x)) {
                 Some((i, _)) if Some(i) != self.selected => pick = Some(i),
                 // Dragged back over the selected option, the glass settles on it like any dragged lens.
                 _ => self.apart = false,
@@ -395,23 +425,24 @@ impl Travel {
             self.traveling = true;
         }
         let mut goal = target;
-        if let Some(x) = self.drag_x {
-            if let Some((_, near)) = self.nearest(x, self.drag_y.unwrap_or(self.my.x)) {
-                let (lo, hi) = self.span();
-                goal = LBox { x: x.clamp(lo, hi), y: near.y, w: near.w, h: near.h, r: target.r };
+        let dragging = self.drag_x.is_some() || self.drag_y.is_some();
+        if dragging {
+            let (px, py) = (self.drag_x.unwrap_or(self.mx.x), self.drag_y.unwrap_or(self.my.x));
+            if let Some((_, near)) = self.nearest(px, py) {
+                goal = self.clamp_goal(px, py, near, target.r);
             }
         } else if self.apart {
             // Let go, it stays where it appeared.
             goal = LBox { x: self.mx.x, y: self.my.x, w: self.mw.x, h: self.mh.x, r: target.r };
         }
-        let spring = if self.drag_x.is_some() { springs::DRAG } else { springs::SLIDE };
+        let spring = if dragging { springs::DRAG } else { springs::SLIDE };
         let a = self.mx.to(goal.x, spring, dt);
         let b = self.my.to(goal.y, spring, dt);
         let c = self.mw.to(goal.w, spring, dt);
         let d = self.mh.to(goal.h, spring, dt);
         let f = goal.r.is_some_and(|r| self.mr.to(r, spring, dt));
-        // The lens stays clear until it is within 6 % of an option's width from its target.
-        let traveling = self.drag_x.is_none() && (self.mx.x - goal.x).hypot(self.my.x - goal.y) > target.w * 0.06;
+        // The lens stays clear until it is within 6 % of an option's size along its axis from its target.
+        let traveling = !dragging && (self.mx.x - goal.x).hypot(self.my.x - goal.y) > if self.vertical { target.h } else { target.w } * 0.06;
         // A lens that arrives by itself is lit softly as it lands (the engine's rule, above GLOW).
         if self.was_traveling && !traveling && !self.pressed && !self.apart && !self.leaving {
             // (A surface: the light of a choice, measured on the host.)
@@ -565,6 +596,7 @@ pub struct GlassTabs {
     size: GlassTabsSize,
     dark: bool,
     custom: bool,
+    vertical: bool,
     a11y_name: String,
     key: DiffKey,
 }
@@ -580,6 +612,7 @@ impl GlassTabs {
             size: GlassTabsSize::Md,
             dark: false,
             custom: false,
+            vertical: false,
             a11y_name: String::new(),
             key: DiffKey::None,
         }
@@ -614,6 +647,12 @@ impl GlassTabs {
         self
     }
 
+    /// Stacked options (`orientation="vertical"`): the lens is dragged up and down.
+    pub fn vertical(mut self) -> Self {
+        self.vertical = true;
+        self
+    }
+
     /// Your own look (glass-tabs-custom's own segmented control, on GlassLens).
     pub fn look(mut self, look: GlassTabsLook) -> Self {
         self.look = look;
@@ -640,16 +679,22 @@ fn abs(l: f32, t: f32) -> Position {
 
 impl Component for GlassTabs {
     fn render(&self) -> impl IntoElement {
-        let look = if self.custom { self.look } else { GlassTabsLook::kit(self.size, self.dark) };
+        let mut look = if self.custom { self.look } else { GlassTabsLook::kit(self.size, self.dark) };
+        let vertical = self.vertical;
+        // Stacked, the track's corners are concentric with the pill items (item half-height + `p-1`).
+        if vertical && !self.custom {
+            look.track_radius = look.height / 2. + look.track_padding;
+        }
         let sim = use_sim(Travel::default, |t: &mut Travel, dt| t.step(dt));
         let mut hovered = use_state(|| None::<usize>);
         let origin = use_hook(|| Rc::new(std::cell::Cell::new((0f32, 0f32))));
         let count = self.items.len();
 
         // What the page tells the lens: the selection. A change of it slides the lens.
-        if sim.state.peek().selected != self.selected {
+        if sim.state.peek().selected != self.selected || sim.state.peek().vertical != vertical {
             let mut st = sim.state;
             let mut t = st.write();
+            t.vertical = vertical;
             t.selected = self.selected;
             t.sync(true);
             drop(t);
@@ -724,7 +769,8 @@ impl Component for GlassTabs {
         let option = |i: usize, item: &GlassTab| -> Rect {
             rect()
                 .horizontal()
-                .width(self.item_width.map_or(Size::auto(), Size::px))
+                // (`items-stretch`: stacked, every option is as wide as the widest.)
+                .width(self.item_width.map_or(if vertical { Size::fill_minimum() } else { Size::auto() }, Size::px))
                 .height(Size::px(look.height))
                 .padding((0., look.padding))
                 .main_align(Alignment::Center)
@@ -805,7 +851,7 @@ impl Component for GlassTabs {
 
         // The labels again, laid out as the options are, in one colour each: for the copies cut to the lens.
         let copy = |color: &dyn Fn(usize) -> Color, l: f32, top: f32| -> Rect {
-            rect().position(abs(l, top)).horizontal().spacing(look.spacing).padding(look.track_padding).children(
+            rect().position(abs(l, top)).maybe(!vertical, |r| r.horizontal()).spacing(look.spacing).padding(look.track_padding).children(
                 self.items
                     .iter()
                     .enumerate()
@@ -833,8 +879,11 @@ impl Component for GlassTabs {
             };
             let unselected = |i: usize| if self.items[i].disabled { Color::TRANSPARENT } else { through(look.unselected) };
             let back = cut(1, 1., &|i| if Some(i) == t.selected { through(look.unselected) } else { unselected(i) });
-            let front = cut(3, frost, &|_| look.selected);
-            let (w, h) = (t.boxes.iter().fold(0f32, |a, b| a.max(b.x + b.w / 2.)) + look.track_padding, look.height + 2. * look.track_padding);
+            let front = cut(13, frost, &|_| look.selected);
+            let (w, h) = (
+                t.boxes.iter().fold(0f32, |a, b| a.max(b.x + b.w / 2.)) + look.track_padding,
+                t.boxes.iter().fold(0f32, |a, b| a.max(b.y + b.h / 2.)) + look.track_padding,
+            );
             let pad_x = 16.;
             // Room for the larger of the lens and its target: it may travel between sizes.
             let tall = target.h.max(t.mh.x);
@@ -891,7 +940,9 @@ impl Component for GlassTabs {
                 ..Lens::default()
             };
             // (A box with nothing in it: the glass must not take the options' presses.)
-            let glass = m.wrap(rect().position(abs(-look.track_padding, -look.track_padding)).layer(2));
+            // (Freya paints a node at its parent's layer + its own + 1: the copy beneath is nested several
+            // levels deep, so the glass is lifted past all of it, and the copy in front past the glass.)
+            let glass = m.wrap(rect().position(abs(-look.track_padding, -look.track_padding)).layer(12));
             vec![back, glass, front]
         });
         drop(t);
@@ -901,7 +952,7 @@ impl Component for GlassTabs {
         let origin_s = origin.clone();
         let (sim_k, on_key, selected, items) = (sim.clone(), self.on_select.clone(), self.selected, self.items.clone());
         rect()
-            .horizontal()
+            .maybe(!vertical, |r| r.horizontal())
             .padding(look.track_padding)
             .spacing(look.spacing)
             .corner_radius(look.track_radius)
@@ -923,9 +974,9 @@ impl Component for GlassTabs {
                 if !sim_m.state.peek().pressed {
                     return;
                 }
-                let x = e.global_location().x as f32 - origin_m.get().0;
+                let (at, (ox, oy)) = (e.global_location(), origin_m.get());
                 let mut st = sim_m.state;
-                st.write().moved_to(x);
+                st.write().moved_to(at.x as f32 - ox, at.y as f32 - oy);
                 sim_m.wake();
             })
             .on_global_pointer_up(move |_| {
@@ -943,8 +994,8 @@ impl Component for GlassTabs {
             .on_key_down(move |e: Event<KeyboardEventData>| {
                 let Some(at) = selected else { return };
                 let next = match e.key {
-                    Key::Named(NamedKey::ArrowLeft) => (0..at).rev().find(|&i| !items[i].disabled),
-                    Key::Named(NamedKey::ArrowRight) => (at + 1..items.len()).find(|&i| !items[i].disabled),
+                    Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowUp) => (0..at).rev().find(|&i| !items[i].disabled),
+                    Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown) => (at + 1..items.len()).find(|&i| !items[i].disabled),
                     _ => None,
                 };
                 if let Some(i) = next {
@@ -1000,7 +1051,7 @@ mod tests {
             t.step(1. / 60.);
         }
         assert!(t.apart && t.active, "the glass appears under the held press");
-        t.moved_to(150.);
+        t.moved_to(150., 20.);
         assert_eq!(t.up(false), Some(2), "dragged to the third option");
     }
 

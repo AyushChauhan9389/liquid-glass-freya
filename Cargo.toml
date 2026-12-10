@@ -11,6 +11,10 @@ freya = "0.5.4"
 freya-core = "0.5.4"
 skia-safe = { package = "freya-skia-safe", version = "0.104.0" }
 
+[dev-dependencies]
+# The gallery's stage timer (`GALLERY_STAGES`) is a Freya plugin.
+freya-winit = "0.5.4"
+
 # Freya's layout and Skia's bindings are slow unoptimised: build them fast even in debug.
 [profile.dev.package."*"]
 opt-level = 3

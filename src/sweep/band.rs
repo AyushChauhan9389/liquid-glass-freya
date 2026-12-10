@@ -760,3 +760,9 @@ mod tests {
         assert_eq!(v.length, ((v.crest + zone + 1200.) / 4.).ceil() * 4.);
     }
 }
+
+/// The band's shaders, for the engine's warm-up.
+pub(crate) fn warm_gpu(draw: &mut dyn FnMut(&RuntimeEffect)) {
+    EFFECT.with(|e| draw(e));
+    VEIL_EFFECT.with(|e| draw(e));
+}

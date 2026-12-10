@@ -94,6 +94,8 @@ pub struct RangeSlider {
     show_value: bool,
     /// At rest: 1 (default) = a flat white pill, 0 = clear glass. Held, it is always clear glass.
     rest_frost: f32,
+    /// Size of the lens while held: 1 (default) is the full lens, down to 0.57, where it is no taller than the thumb at rest. Its optics shrink with it.
+    lens_scale: f32,
     refraction: f32,
     dispersion: f32,
     rim_intensity: f32,
@@ -129,6 +131,7 @@ impl RangeSlider {
             end_icon: None,
             show_value: true,
             rest_frost: 1.,
+            lens_scale: 1.,
             refraction: 37.,
             dispersion: 0.12,
             rim_intensity: 0.55,
@@ -197,6 +200,10 @@ impl RangeSlider {
         self.rest_frost = v;
         self
     }
+    pub fn lens_scale(mut self, v: f32) -> Self {
+        self.lens_scale = v;
+        self
+    }
     pub fn refraction(mut self, v: f32) -> Self {
         self.refraction = v;
         self
@@ -255,6 +262,8 @@ struct Inputs {
     area_w: f32,
     area_h: f32,
     rest_frost: f32,
+    /// `lensScale`, clamped: MIN_LENS (the thumb's height at rest) to 1.
+    scale: f32,
     optics: GlassOptics,
     motion_stretch: f32,
     motion_smoothing: f32,
@@ -289,10 +298,11 @@ struct SliderSim {
 /// `glassCenter`: the lens and its centre along the track (design units).
 fn glass_center(s: &SliderSim) -> (LensState, f32) {
     let length = s.i.length();
-    let lens = pressed_lens(s.press.x, REST, LENS, s.i.rest_frost, &s.i.optics);
+    let k = s.i.scale;
+    let lens = pressed_lens(s.press.x, REST, (LENS.0 * k, LENS.1 * k), s.i.rest_frost, &s.i.optics);
     let pc = saturate(s.press.x);
     let inset = lens.hx * (1. - 0.44 * pc);
-    (lens, (length - inset).min(inset.max(s.value.x * length - PRESS_LEAD * pc)))
+    (lens, (length - inset).min(inset.max(s.value.x * length - PRESS_LEAD * k * pc)))
 }
 
 /// The lens `draw` returns.
@@ -345,14 +355,21 @@ impl Component for RangeSlider {
         let area_w = area.read().width();
         let area_h = REST.1 * unit + 8.;
         let fraction = if max > min { saturate(((current() - min) / (max - min)) as f32) } else { 0. };
+        // `scaleOptics`: the spatial optics (designed for a 120-unit lens) shrink with the lens.
+        let scale = if self.lens_scale.is_nan() { 1. } else { self.lens_scale.clamp(REST.1 / LENS.1, 1.) };
         let inputs = Inputs {
             fraction,
             unit,
             area_w,
             area_h,
             rest_frost: self.rest_frost,
+            scale,
             optics: GlassOptics {
-                refraction: self.refraction,
+                refraction: self.refraction * scale,
+                rest_refraction: SLIDER_OPTICS.rest_refraction * scale,
+                bevel_width: SLIDER_OPTICS.bevel_width * scale,
+                shadow_softness: SLIDER_OPTICS.shadow_softness * scale,
+                shadow_offset: SLIDER_OPTICS.shadow_offset * scale,
                 dispersion: self.dispersion,
                 rim_intensity: self.rim_intensity,
                 magnification: self.magnification,
@@ -607,6 +624,7 @@ mod tests {
                 area_w,
                 area_h: REST.1 * unit + 8.,
                 rest_frost: 1.,
+                scale: 1.,
                 optics: SLIDER_OPTICS,
                 motion_stretch: 3.,
                 motion_smoothing: 30.,

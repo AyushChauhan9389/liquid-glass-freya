@@ -592,8 +592,99 @@ fn warm_up(canvas: &Canvas) {
             }
         }
     });
+    // The sweep's shaders (the wave, the lean, the band), each with its pictures bound, and the
+    // Gaussian blur of a frost, small and large: their first use is a toast or a dialog opening.
+    crate::sweep::warm_gpu(&mut |effect: &RuntimeEffect| {
+        let data = sk::Data::new_copy(&vec![0u8; effect.uniform_size()]);
+        let children: Vec<ChildPtr> = effect.children().iter().map(|_| ChildPtr::Shader(picture(sk::TileMode::Clamp).unwrap_or_else(none))).collect();
+        if let Some(shader) = effect.make_shader(data, &children, None) {
+            let mut paint = Paint::default();
+            paint.set_shader(shader);
+            c.draw_rect(rect, &paint);
+        }
+    });
+    for sigma in [2., 12.] {
+        let mut paint = Paint::default();
+        paint.set_image_filter(image_filters::blur((sigma, sigma), sk::TileMode::Clamp, None, None));
+        c.draw_image_with_sampling_options(&image, (0, 0), sk::FilterMode::Linear, Some(&paint));
+    }
     if let Some(mut context) = canvas.direct_context() {
         context.flush_and_submit_surface(&mut surface, None);
+    }
+}
+
+/// `GLASS_PROF=<file>`: what the glass costs on the CPU, a line a second: glass drawn, and the
+/// milliseconds spent copying the page, making the levels and drawing, per frame at worst and in all.
+mod prof {
+    use std::{cell::RefCell, io::Write, time::Instant};
+
+    #[derive(Default)]
+    struct Prof {
+        on: Option<bool>,
+        since: Option<Instant>,
+        draws: u32,
+        copy: f64,
+        levels: f64,
+        total: f64,
+        worst: f64,
+    }
+
+    thread_local! {
+        static PROF: RefCell<Prof> = RefCell::new(Prof::default());
+    }
+
+    pub fn on() -> bool {
+        PROF.with(|p| *p.borrow_mut().on.get_or_insert_with(|| std::env::var_os("GLASS_PROF").is_some()))
+    }
+
+    /// `GLASS_SYNC` with `GLASS_PROF`: the GPU is waited for, so the times are the GPU's own work
+    /// too (and the frame rate is not to be read). `1`: around each glass; `2`: at each step of it
+    /// as well (each wait costs time of its own: compare runs, not steps).
+    pub fn sync(canvas: &skia_safe::Canvas, step: bool) {
+        thread_local! {
+            static SYNC: u8 = std::env::var("GLASS_SYNC").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        }
+        if on() && SYNC.with(|s| *s) > step as u8
+            && let Some(mut context) = canvas.direct_context()
+        {
+            context.flush_submit_and_sync_cpu();
+        }
+    }
+
+    /// One glass drawn: seconds copying the page, making its levels, and in all.
+    pub fn add(copy: f64, levels: f64, total: f64) {
+        PROF.with(|p| {
+            let mut p = p.borrow_mut();
+            let now = Instant::now();
+            let since = *p.since.get_or_insert(now);
+            p.draws += 1;
+            p.copy += copy;
+            p.levels += levels;
+            p.total += total;
+            p.worst = p.worst.max(total);
+            if (now - since).as_secs_f64() >= 1. {
+                let line = format!(
+                    "{} glass/s, copy {:.1} ms/s, levels {:.1} ms/s, all {:.1} ms/s, worst glass {:.2} ms
+",
+                    p.draws,
+                    p.copy * 1000.,
+                    p.levels * 1000.,
+                    p.total * 1000.,
+                    p.worst * 1000.
+                );
+                if let Some(path) = std::env::var_os("GLASS_PROF")
+                    && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path)
+                {
+                    let _ = f.write_all(line.as_bytes());
+                }
+                *p = Prof { on: p.on, since: Some(now), ..Prof::default() };
+            }
+        });
+    }
+
+    thread_local! {
+        pub static COPY: std::cell::Cell<f64> = const { std::cell::Cell::new(0.) };
+        pub static LEVELS: std::cell::Cell<f64> = const { std::cell::Cell::new(0.) };
     }
 }
 
@@ -634,9 +725,20 @@ fn draw(canvas: &Canvas, m: &Lens, at: (f32, f32), dpr: f32) {
         viewport: (base.width as f32 / dpr, base.height as f32 / dpr),
         pointer: pointer(),
     };
+    // `GLASS_OFF=1`: no glass is drawn, to measure what the rest of a frame costs.
+    thread_local! {
+        static OFF: bool = std::env::var_os("GLASS_OFF").is_some();
+    }
+    if OFF.with(|o| *o) {
+        return;
+    }
     let (dev_w, dev_h) = device_size(m, dpr);
     let origin = (at.0 + m.left * dpr, at.1 + m.top * dpr);
     warm_up(canvas);
+    prof::sync(canvas, false);
+    let started = prof::on().then(Instant::now);
+    prof::COPY.set(0.);
+    prof::LEVELS.set(0.);
     // Glass that nothing of shows (scrolled out of a scroll view, past the window) costs nothing.
     let on_device = Matrix::concat(&canvas.local_to_device_as_3x3(), &Matrix::translate(origin)).map_rect(sk::Rect::from_wh(dev_w, dev_h)).0;
     let clip = canvas.device_clip_bounds().map(|c| sk::Rect::from_irect(c)).unwrap_or_default();
@@ -688,6 +790,10 @@ fn draw(canvas: &Canvas, m: &Lens, at: (f32, f32), dpr: f32) {
         canvas.draw_rect(sk::Rect::from_wh(dev_w, dev_h), &paint);
         canvas.restore_to_count(saved);
     });
+    prof::sync(canvas, false);
+    if let Some(t) = started {
+        prof::add(prof::COPY.get(), prof::LEVELS.get(), t.elapsed().as_secs_f64());
+    }
 }
 
 /// What the shader reads of the page, each read in canvas px: the web's picture of the page under
@@ -761,6 +867,7 @@ fn pictures(canvas: &Canvas, m: &Lens, frame: &Frame, origin: (f32, f32), (dev_w
         Some((on_device, image, sk::IPoint::new(bounds.left, bounds.top)))
     };
     let (back_top, around_top) = top_levels(m, frame);
+    let t0 = Instant::now();
     // The page under the canvas, at device px (the web's uBack: the canvas, at its resolution).
     let canvas_box = sk::Rect::from_wh(dev_w, dev_h);
     let (back_box, back, back_at) = copy(canvas_box)?;
@@ -806,6 +913,9 @@ fn pictures(canvas: &Canvas, m: &Lens, frame: &Frame, origin: (f32, f32), (dev_w
         );
         fit
     };
+    prof::sync(canvas, true);
+    prof::COPY.set(t0.elapsed().as_secs_f64());
+    let t1 = Instant::now();
     let mut pictures = Pictures::default();
     // Level 0 of the page under the canvas: the copy itself.
     pictures.back.push(read(&back, Matrix::concat(&Matrix::translate((-back_at.x as f32, -back_at.y as f32)), &to_device), sk::TileMode::Decal)?);
@@ -879,6 +989,8 @@ fn pictures(canvas: &Canvas, m: &Lens, frame: &Frame, origin: (f32, f32), (dev_w
             pictures.frost = Some(in_atlas(back_box, s)?);
         }
     }
+    prof::sync(canvas, true);
+    prof::LEVELS.set(t1.elapsed().as_secs_f64());
     Some(pictures)
 }
 

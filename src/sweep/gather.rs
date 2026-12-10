@@ -735,3 +735,8 @@ mod tests {
         assert!((far * a * (-far / l).exp() - SHOWS).abs() < 1e-3);
     }
 }
+
+/// The gather's shader, for the engine's warm-up (the GPU compiles a program the first time it draws it).
+pub(crate) fn warm_gpu(draw: &mut dyn FnMut(&RuntimeEffect)) {
+    EFFECT.with(|e| draw(e));
+}

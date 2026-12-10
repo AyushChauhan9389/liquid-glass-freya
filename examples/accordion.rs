@@ -60,7 +60,7 @@ fn stage(height: f32, cols: usize, rows: usize, demo: impl IntoElement) -> Rect 
         .corner_radius(16.)
         .background(TILE)
         .child(rect().position(Position::new_absolute().left((WIDTH - w) / 2.).top((height - h) / 2.)).width(Size::px(w)).height(Size::px(h)).children(cells.collect::<Vec<Element>>()))
-        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).main_align(Alignment::Center).child(demo))
+        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).main_align(Alignment::Center).layer(8).child(demo))
 }
 
 /// glass-accordion-basic.tsx: press a pill and it grows into a card with its text while the others

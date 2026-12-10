@@ -78,7 +78,7 @@ fn stage(height: f32, rows: usize, dy: f32, demo: impl IntoElement) -> Rect {
         .corner_radius(16.)
         .background(TILE)
         .child(grid(height, rows, dy))
-        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).center().child(demo))
+        .child(rect().position(Position::new_absolute()).width(Size::px(WIDTH)).height(Size::px(height)).center().layer(8).child(demo))
 }
 
 /// Opens and shuts `open` on the `POPUP_AUTO=<open s>,<shut s>` timer, if there is one.

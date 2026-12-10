@@ -424,6 +424,11 @@ pub fn warm() {
     MAIN.with(|_| ());
 }
 
+/// The wave's shader, for the engine's warm-up (the GPU compiles a program the first time it draws it).
+pub(crate) fn warm_gpu(draw: &mut dyn FnMut(&RuntimeEffect)) {
+    MAIN.with(|e| draw(e));
+}
+
 /// One screen: sharp, and its near and far blurred copies, and where its pixels are in points.
 struct Screen {
     sharp: Image,

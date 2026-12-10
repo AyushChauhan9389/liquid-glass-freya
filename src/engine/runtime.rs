@@ -520,7 +520,11 @@ pub(crate) fn cohere_drawn(id: u64, m: &Lens) -> Vec<Near> {
                 near_values(&a, &b, k, join, over, pointer())
             })
             .collect();
-        let changed = s.near.get(&id).is_none_or(|n| *n != near);
+        // (No bridge before and none now is no change: a button alone would ask for a frame on every frame.)
+        let changed = match s.near.get(&id) {
+            Some(n) => *n != near,
+            None => !near.is_empty(),
+        };
         // A bridge that changes, or a button that moves with neighbours near, is drawn again.
         if changed || (moved && !near.is_empty()) {
             redraw();

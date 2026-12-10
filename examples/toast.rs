@@ -3,6 +3,8 @@
 use freya::prelude::*;
 use liquid_glass::*;
 
+#[path = "demos/grid.rs"]
+mod grid;
 #[path = "demos/toast_basic.rs"]
 mod toast_basic;
 #[path = "demos/toast_custom.rs"]

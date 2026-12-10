@@ -4,7 +4,8 @@ A native Rust port of [Liquid Glass UI](https://github.com/bilalgursen/liquid-gl
 
 - **Repo:** https://github.com/AyushChauhan9389/liquid-glass-freya (private, branch `main`)
 - **Reference:** the live docs at https://liquidglass.onemorethink.dev/docs. A component is done when it looks and moves the same as there.
-- **State on 2026-12-10:** the release build of the library and the gallery is clean, with no errors or warnings. The last full test run passed 70 tests. Nothing has been built since the agents were stopped (see [Working rules](#working-rules)).
+- **State on 2026-12-10 (finish run):** every component of the kit is ported and in the crate, and every gallery tile runs the port of its docs hero demo. The release gallery builds with no errors or warnings; `cargo test --lib` passes 80 tests. Upstream was re-read at `bd3f621` (3.2.12): vertical Tabs and the Slider's `lensScale` are ported.
+- **Checked on the real window in this run:** Tabs lens held and dragged, Slide to Confirm thumb held, Button Group reveal on hover, Card, Badge, Search (droplets, typing, the late layer), the Menu's centred dots. Not checked: Toast and Sweep in the gallery, vertical Tabs, `lensScale`, and anything pixel by pixel against the site.
 
 ## Contents
 
@@ -26,22 +27,22 @@ Ported means built from the TypeScript source with its numbers, springs and stat
 | Glass shader (engine.ts FRAGMENT) | `engine/glass.sksl`, `engine/glass.rs` | Yes | Compared with the site: mean error 0.1–1.3 out of 255 | n/a |
 | Lens, uniforms, runtime (light, flash, pull, cohesion) | `engine/lens.rs`, `engine/runtime.rs` | Yes | Uniform values unit-tested; motion not compared | n/a |
 | GlassLayer, GlassSwap, GlassReveal | `engine/layer.rs` (`use_glass_layer`) | Yes | Not compared | n/a |
-| Button | `components/button.rs` | Yes, on GlassLayer | Not compared | Stand-in |
-| Action Button (with sweep) | `components/action_button.rs` | Yes | Frame by frame: rest, merge, pending, lean, success, ring, start over | Stand-in |
-| Tabs (+ glass-lens) | `components/tabs.rs` | Yes | Off-screen frames only | Exact |
-| Badge | `components/badge.rs` | **No: interim** | No | Stand-in |
-| Slide to Confirm | `components/slide_to_confirm.rs` | Yes, both demos | Off-screen frames only | Stand-in |
-| Card | `components/card.rs` | Yes | Not compared | Stand-in |
-| Slider, Switch, Checkbox | `src/controls/` (own renderer and shader, kept whole as the kit asks) | Yes | Off-screen frames | Stand-in |
+| Button | `components/button.rs` | Yes, on GlassLayer | Not compared | Exact |
+| Action Button (with sweep) | `components/action_button.rs` | Yes | Frame by frame: rest, merge, pending, lean, success, ring, start over | Exact |
+| Tabs (+ glass-lens) | `components/tabs.rs` | Yes, with `vertical()` | Held lens compared by eye with the site; vertical unchecked | Exact |
+| Badge | `components/badge.rs` | Yes: the lens's picture is laid under the glass as elements | Seen on the real window | Exact |
+| Slide to Confirm | `components/slide_to_confirm.rs` | Yes, both demos | Held thumb compared by eye with the site | Exact (the alarm) |
+| Card | `components/card.rs` | Yes | Seen on the real window | Exact (first card; no side fade) |
+| Slider, Switch, Checkbox | `src/controls/` (own renderer and shader, kept whole as the kit asks) | Yes, with `lens_scale` | Off-screen frames | Exact |
 | Select, Dropdown Menu, Popover, Menu | `components/popup.rs` and wrappers | Yes, one lens per canvas | Off-screen frames: neck forms, thins and snaps; card | Exact |
-| Button Group | `components/button_group.rs` | Yes, on GlassLayer | Not compared | Stand-in |
+| Button Group | `components/button_group.rs` | Yes, on GlassLayer | Reveal on hover seen on the real window | Exact (its Menu button is clear glass, not white) |
 | Input | `components/input.rs` | Yes | Not compared | Exact |
 | Dialog | `components/dialog.rs` | Yes, with gaps | Off-screen frames | Exact |
 | Accordion | `components/accordion.rs` | Yes, with gaps | Off-screen frames | Exact |
-| Date Reel | `components/date_reel.rs` | Yes | Off-screen frames | Stand-in (`GlassDateReel::new()`) |
-| Page sweep (wave, lean, band fallback) | `src/sweep/` | Yes | Frame by frame | Plays from the Action Button |
-| Toast | `wip/toast/` | Yes, **but not in the crate** | Motion matched within a frame in its own harness | None |
-| Search | none | **Not started** | n/a | None |
+| Date Reel | `components/date_reel.rs` | Yes | Off-screen frames | Exact |
+| Page sweep (wave, lean, band fallback) | `src/sweep/` | Yes | Frame by frame | Exact (button keeps its colour on success) |
+| Toast | `components/toast.rs` | Yes | Motion matched within a frame in its own harness; not yet seen in the gallery | Exact |
+| Search | `components/search.rs` | Yes, with gaps | Seen on the real window | Exact |
 
 `PORT.md` has the same status per TypeScript source file, with line counts.
 
@@ -56,7 +57,7 @@ cargo run --example popup                # Select, Dropdown Menu, Popover, Menu
 cargo run --example controls             # Slider, Switch, Checkbox
 cargo run --example date_reel
 cargo run --example sweep                # the page sweep on its own
-cargo run --example tabs                 # likewise: dialog, accordion, input, slide
+cargo run --example tabs                 # likewise: dialog, accordion, input, slide, toast
 cargo test --lib
 ```
 
@@ -71,6 +72,11 @@ cargo test --lib
 | `SWEEP_FPS=1` | sweep | Prints frame times |
 | `POPUP_AUTO=open_s,shut_s` | popup | Opens and shuts all four popups on a timer |
 | `LIQUID_GLASS_SLOWMO=n` | any popup | Slows popup motion down n times |
+| `GLASS_PROF=<file>` | any | A line a second: glass drawn, and the CPU ms spent copying the page, making its levels and drawing |
+| `GALLERY_ONLY=a..b` | gallery | Only the tiles from index a up to b, to find what one tile costs |
+| `GALLERY_STAGES=<file>` | gallery | A line a second: the mean time of each of Freya's stages, frames over 9 ms, and the slowest frame's stages |
+| `GLASS_OFF=1` | any | Draws no glass, to measure the rest of a frame |
+| `GLASS_SYNC=1` or `2` | any, with `GLASS_PROF` | Waits for the GPU around each glass (`2`: at each step too), so the times include the GPU's work |
 
 ## How the code is organised
 
@@ -94,7 +100,6 @@ examples/
   gallery.rs     the docs index; `catalog()` lists tiles in the site's order
   demos/         exact ports of the docs hero demos, `pub fn demo() -> Element`
   *.rs           one example per component family
-wip/toast/       the Toast port, not yet in the crate
 tools/shot/      off-screen screenshot harness (freya-testing)
 tools/capture/   Windows window capture and click scripts that don't move the mouse
 docs/notes/      the detailed notes for each part (see the last section)
@@ -108,25 +113,37 @@ docs/notes/      the detailed notes for each part (see the last section)
 
 ## Open work, in priority order
 
-1. **Performance.**
-   - **Where it stands:** debug runs at 56–80 fps mid-page with 50–90 ms hitches. Release runs at 100–115 fps but still has 20–50 ms frames while scrolling.
-   - **Cause:** `engine/glass.rs` gives every glass, every frame, its own snapshot of the window plus about 20 GPU surfaces (two mip chains and the frost). The gallery also never stops repainting, because the Card's marquee and the Badge's flowing text run forever.
-   - **Agreed fix:** do as the web does. One shared picture of the page, with one shared pyramid of blurred levels, read by every glass. Allocate nothing per frame, and skip glass that's off screen.
-   - **Constraint:** this must stay pixel-identical. Re-run the site comparison from `docs/notes/shader-port.md` before and after.
-2. **Toast:** move `wip/toast/toast.rs` into `src/components/toast.rs`, register it in `components/mod.rs`, move its demos into `examples/demos/`, then build and fix. It was written and checked against the web in its own crate, never in this repo. It still needs `GlassButton::padding_x` and `gap`; both now exist.
-3. **Search** (`glass-search.tsx`, 688 lines): not started. It builds on the popup (done) and on GlassLayer's droplet rows (BUD, in `engine/layer.rs`).
-4. **Badge:** blocked. The web's badge has its glass bend a picture it paints itself: the blurred page, the badge colour at 0.82, then the flowing text (`refraction.paint`). `Lens` has no equivalent yet; `lens.rs` says so near line 120. Add a paint hook to the engine, then port `glass-badge.tsx`.
-5. **Exact demos for the remaining gallery tiles** (`examples/demos/<name>.rs`): Button, Action Button, Badge, Slide to Confirm, Card, Slider, Switch, Checkbox, Button Group, Date Reel, plus Search and Toast once they exist. The source demos are in the kit's `src/docs/demos/`.
-6. **Compare against the live site:** everything except the shader still needs it. That covers still frames, and motion captured at the same timestamps after the same input. Method in [How to check work](#how-to-check-work).
-7. **Known gaps:**
+1. **Performance.** Measured on the release gallery (1400 × 820, 116 Hz display) by scrolling the whole page down and back with posted wheel messages.
+
+   | | Before | After (2026-12-10) |
+   | --- | --- | --- |
+   | CPU at rest | 0.78 cores, redrawing 116 times a second | 0.001 cores, no frames at all while nothing moves |
+   | CPU while scrolling | 1.06 cores | 0.55–0.71 cores |
+   | Lowest frame rate over a scrolling second | 75–79 fps | about 110 fps |
+   | Slowest frame while scrolling | 25–42 ms | 20–26 ms |
+
+   - **What it was (none of it the shader):** `GLASS_PROF` shows the glass costs under 3 % of a core on the CPU. Freya clears and repaints the whole window on every frame, so the cost was frames that should not have been drawn, and nodes:
+     - a glass button with no neighbour asked for a frame on every frame (`cohere_drawn` in `engine/runtime.rs` took "no bridge before, none now" for a change);
+     - Badge, the Card demo's rows, and Slide to Confirm's shimmer and its nudge every 4.2 s ran while scrolled off screen; they stop on `on_hidden` and start on `on_visible`;
+     - every demo grid was some 270 nodes and 90 opacity layers; it is one painted element now (`examples/demos/grid.rs`).
+   - **Where a frame's time goes now** (`GALLERY_STAGES`, scrolling): updating the tree 0.7 ms, layout about 1 ms, painting 0.6–1.8 ms; the rest of the 8.6 ms is the present, waiting for the display. About 2.8 % of frames run over 9 ms, and every one of them overruns in the present, not on the CPU. With the glass switched off (`GLASS_OFF=1`) 1.7 % still do, so the glass's GPU work accounts for about one frame in a hundred. The page sweep holds 115–116 fps; its first second has some 16 late frames.
+   - **The glass on the GPU** (`GLASS_PROF` with `GLASS_SYNC`, which waits for the GPU): about 0.4 ms for a small clear glass (Badge) and 0.8 ms for a frosted card, of which the copy of the page and the wait itself are about 0.3, the frost's blur 0.15, the levels 0.1–0.2 and the shader 0.1–0.25. Six glasses on screen are some 3 ms of the 8.6 ms frame.
+   - **Tried and reverted:** making the levels from GPU mipmaps (`texture_from_image` with mips, read into the atlas) instead of the chain shader. It measured slower, 0.37–0.40 ms a glass for the levels against 0.23–0.24: a new mipmapped texture every frame costs more than the filtering it replaces.
+   - **First use:** the sweep's, the lean's and the band's shaders and the frost's blur are now drawn once in the engine's warm-up (`warm_up` in `engine/glass.rs`), so the GPU compiles them at the start. A toast's first frame went from 55 ms to about 13, a dialog's from 40 to 17–29, and the sweep's first second from 16 late frames to 3. The first frame of the app is some 15 ms longer for it.
+   - **While a component animates** (each alone in the gallery, opened by a posted click): Popover, Menu, Dialog, Toast and the sweep all run with about 1 % of frames late, which is what the page has with no glass at all.
+   - **Left:** one shared picture of the page per frame would save a copy per glass, but glass would stop seeing what is painted between two glasses (Tabs' label copy, a button on a card); `.opacity()` on a container costs a layer for every node under it, and several components use it; Select, Dropdown Menu, Accordion, Date Reel, Slider, Switch, Checkbox, Search and Input were not timed while animating.
+2. **Compare against the live site:** everything except the shader still needs it. That covers still frames, and motion captured at the same timestamps after the same input. Method in [How to check work](#how-to-check-work).
+3. **Known gaps:**
    - **Dialog:** no focus trap or focus return. Two answers too long to sit side by side don't wrap. Reopening while it closes restarts the rise.
    - **Accordion:** no quick tempo, no several-open mode, no always-one-open mode. Its step buttons are 32 px where the web's are 36; `GlassButton` has no height option yet.
-   - **Tabs:** the label colour changes instantly instead of fading over 200 ms.
+   - **Search:** → takes the completion wherever the caret is; a long placeholder is cut, not flowing; no `arrive`, no `quick` tempo; results past 320 px are cut, not scrolled; the completion text over the field was not confirmed on screen.
+   - **Gallery demos:** the Card's rows have no side fade; the Sweep button keeps its colour on success; the Button Group's Menu button is clear glass; the Accordion's pills are wider than a half tile.
+   - **Badge:** the page behind its colour is sharp (the web blurs it), and hover is told by the parent (`hovered`).
    - **Slide to Confirm:** it feeds the engine's light and flash by hand. Switch the `// runtime:` markers to `engine/runtime.rs`. The page lean while pulling the slide (`pullPage` / `warmSweep`) isn't wired.
    - **Bug in `page_colour`** (`engine/glass.rs`): the success halo picks up a neighbouring button's colour.
    - **Popups:** the page colour under them is fixed to the dark theme, so light pages aren't supported.
    - **Freya limits:** no blur on text, so the kit's letter blur-ins are opacity only. Freya reports neither reduced motion nor a hidden window.
-8. **Commit identity:** the first commit's author is "Priyanshu Mohapatra", this machine's global git config, while the GitHub account is AyushChauhan9389. Confirm which is right before the history grows.
+4. **Commit identity:** the first commit's author is "Priyanshu Mohapatra", this machine's global git config, while the GitHub account is AyushChauhan9389. Confirm which is right before the history grows.
 
 ## How to check work
 
@@ -147,8 +164,9 @@ docs/notes/      the detailed notes for each part (see the last section)
 
 ## Freya and Skia gotchas
 
-- **Paint order:** Freya paints by tree depth and `.layer(n)`, not sibling order. Glass bends only what was painted before it, so lift glass above backdrops nested deeper than itself. Glass also can't see siblings painted after it, so it can't reflect them.
+- **Paint order:** Freya paints by tree depth and `.layer(n)`, not sibling order: a node's layer is its parent's + its own + 1. Tabs' lens was painted under its own label copy this way, and every demo's grid was painted over its glass; both are lifted now (`layer(12)`, `layer(8)`). Glass bends only what was painted before it, so lift glass above backdrops nested deeper than itself. Glass also can't see siblings painted after it, so it can't reflect them.
 - **Absolute positioning:** absolute children are placed from inside the parent's padding.
+- **Hidden sizers take the pointer:** an invisible measuring box laid over its neighbours swallows their hover (the Button Group's Report never opened). Sizers are placed far above the page (`top(-20000)`).
 - **Measuring content:** a sizer inside the box it measures wraps to that box and shrinks it every frame, which is a render loop. Measure in a wide box outside it.
 - **Overlays:** `Layer::Overlay` escapes a ScrollView's clip; a relative layer doesn't.
 - **Name clash:** a local variable named `label` hides Freya's `label()` function.
