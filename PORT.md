@@ -35,39 +35,39 @@ examples/gallery.rs   the docs index (liquidglass.onemorethink.dev/docs), native
 
 ## Status
 
-`approx`: built from the kit's numbers but not yet a line-by-line port. `exact`: line-by-line port.
+Last updated 2026-12-10. See HANDOFF.md for the whole picture.
 
 | Source | Lines | Rust | Status |
 | --- | ---: | --- | --- |
 | engine.ts: FRAGMENT shader | 700 | engine/glass.sksl, engine/glass.rs | ported statement for statement (engine/glass.sksl); matched against the live site in headless Chrome, mean error 0.1–1.3 / 255; notes in docs/notes/shader-port.md |
-| engine.ts: GlassLens, uniforms, runtime | 1,600 | engine/lens.rs, engine/runtime.rs | Lens and uniforms ported (engine/lens.rs); runtime (press/LIGHT springs, pointer light, PULL, cohesion registry) in progress (agent) |
+| engine.ts: GlassLens, uniforms, runtime | 1,600 | engine/lens.rs, engine/runtime.rs | ported: Lens and uniforms (engine/lens.rs), runtime: press light, flash, pointer, PULL, cohesion (engine/runtime.rs); not yet compared against the site |
 | engine.ts: constants (GLOW, MIRROR, LIGHT, SPRINGS, PULL, COHESION, BUD, GOOEY, MORPH, MENU, QUICK) | 500 | engine/constants.rs | GLOW, MIRROR, LIGHT, COHESION, DESIGN_HEIGHT exact (engine/constants.rs); SPRINGS, PULL in spring.rs; GOOEY/MORPH/MENU in popup.rs |
 | engine.ts: stepSpring, rubberBand | 30 | engine/spring.rs | exact |
 | CSS transitions and keyframes the kit uses (cubic-bezier, glass-in, glass-draw, glass-spin) | | engine/ease.rs, engine/icon.rs | exact timings; no CSS blur on text |
-| glass-layer.tsx (GlassLayer, GlassSwap, GlassReveal) | 1,312 | engine/layer.rs | in progress (agent) |
+| glass-layer.tsx (GlassLayer, GlassSwap, GlassReveal) | 1,312 | engine/layer.rs | ported (engine/layer.rs, `use_glass_layer`); not yet compared against the site |
 | glass-lens.tsx | 623 | components/tabs.rs | ported with Tabs; checked headless; gaps in docs/notes/tabs-dialog-accordion.md; no site diff yet |
-| glass-button.tsx | 108 | components/button.rs | in progress (agent, after GlassLayer) |
+| glass-button.tsx | 108 | components/button.rs | ported on GlassLayer; not yet compared against the site |
 | glass-action-button.tsx (+ GlassLayer droplet, hover, press, nod, pulse) | 354 | components/action_button.rs | ported; checked frame by frame (rest, merge, pending, lean, success swell, ring, start over) |
 | glass-tabs.tsx | 95 | components/tabs.rs | ported; checked headless; no site diff yet |
-| glass-badge.tsx | 279 | components/badge.rs | in progress (agent) |
-| glass-slide-to-confirm.tsx | 1,091 | components/slide_to_confirm.rs | in progress (agent), with sweep pullPage/warmSweep |
-| glass-card.tsx | 119 | components/card.rs | in progress (agent, after GlassLayer) |
+| glass-badge.tsx | 279 | components/badge.rs | interim stand-in: blocked on a way for a lens to bend a picture it paints itself (the web's refraction.paint) |
+| glass-slide-to-confirm.tsx | 1,091 | components/slide_to_confirm.rs | ported, both demos; engine light hand-fed at `// runtime:` markers; pullPage not wired; not yet compared against the site |
+| glass-card.tsx | 119 | components/card.rs | ported (CARD_OPTICS); not yet compared against the site |
 | controls/RangeSlider.tsx + controls/glass/* | 1,555 | components/slider.rs | ported, own renderer and shader kept whole (src/controls/); checked headless; notes in docs/notes/controls-port.md |
 | controls/Switch.tsx | 206 | components/switch.rs | ported (src/controls/switch.rs) |
 | controls/Checkbox.tsx | 192 | components/checkbox.rs | ported (src/controls/checkbox.rs) |
 | glass-popup.tsx | 1,724 | components/popup.rs | ported on one Lens per canvas (blob material, hairlines, light, cut); checked headless (neck flares, thins, snaps; frosted card; reverse on close); notes in docs/notes/popup-port.md |
 | glass-select.tsx | 87 | components/select.rs | ported |
 | glass-dropdown-menu.tsx | 139 | components/dropdown_menu.rs | ported (components/dropdown_menu.rs) |
-| glass-button-group.tsx | 291 | components/button_group.rs | in progress (agent, after GlassLayer) |
+| glass-button-group.tsx | 291 | components/button_group.rs | ported on GlassLayer; not yet compared against the site |
 | glass-popover.tsx | 148 | components/popover.rs | ported |
 | glass-menu.tsx | 234 | components/menu.rs | ported (with submenus) |
-| glass-search.tsx | 688 | components/search.rs | in progress (agent) |
-| glass-input.tsx | 451 | components/input.rs | in progress (agent) |
+| glass-search.tsx | 688 | components/search.rs | not started |
+| glass-input.tsx | 451 | components/input.rs | ported on GlassLayer (droplet clear button, shake, error pill); not yet compared against the site |
 | glass-dialog.tsx | 279 | components/dialog.rs | ported; checked headless; gaps: focus trap, wrapping answers; no site diff yet |
 | glass-accordion.tsx | 869 | components/accordion.rs | ported; checked headless; gaps: quick tempo, several open, 40 vs 36 px step buttons; no site diff yet |
-| glass-toast.tsx | 776 | components/toast.rs | in progress (agent) |
+| glass-toast.tsx | 776 | components/toast.rs | ported but not in the crate: wip/toast/ (2,100 lines + 3 demos), never built in this repo |
 | glass-date-reel.tsx | 846 | components/date_reel.rs | ported; checked headless (rest, way in, drag, glide, landing, stretch, keys); notes in docs/notes/date-reel-port.md |
-| glass-sweep.ts | 1,626 | sweep/mod.rs | ported; checked frame by frame (lean, blow, ring, band, after); glimm band fallback and pullPage not yet |
+| glass-sweep.ts | 1,626 | sweep/mod.rs | ported, including the band fallback (sweep/band.rs); pullPage/warmSweep not yet |
 | glass-gather.ts | 601 | sweep/gather.rs | ported |
 | glass-wave-model.ts | 652 | sweep/wave_model.rs | ported whole (MIT notice kept) |
 | glass-wave-renderer.ts | 952 | sweep/wave_renderer.rs | ported whole (MIT notice kept) |

@@ -1,0 +1,15 @@
+[package]
+name = "shot"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+liquid-glass = { path = "../.." }
+freya = "0.5.4"
+freya-core = "0.5.4"
+freya-testing = "0.5.2"
+
+[profile.dev.package."*"]
+opt-level = 3
+[profile.dev]
+opt-level = 1
