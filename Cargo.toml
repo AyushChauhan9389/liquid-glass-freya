@@ -1,0 +1,19 @@
+[package]
+name = "liquid-glass"
+version = "0.1.0"
+edition = "2024"
+description = "Liquid glass components for Freya, drawn natively with a Skia backdrop shader"
+license = "MIT"
+
+[dependencies]
+freya = "0.5.4"
+# Same crates freya already builds on: needed for a custom element and Skia's runtime image filter.
+freya-core = "0.5.4"
+skia-safe = { package = "freya-skia-safe", version = "0.104.0" }
+
+# Freya's layout and Skia's bindings are slow unoptimised: build them fast even in debug.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1
